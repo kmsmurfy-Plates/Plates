@@ -28,6 +28,8 @@ input, select { display: block; width: 100%; margin-top: 4px; padding: 11px 10px
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .qty input { width: 110px; }
+input.other { margin-top: 6px; }
+input[hidden] { display: none; }
 .colour { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin-top: 10px; }
 .colour span { font-size: 14px; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

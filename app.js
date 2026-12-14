@@ -15,6 +15,7 @@ const SHAPES = ["Rounded rectangle", "Rectangle", "Oval", "Trapezoid"];
 const MATERIALS = ["PLA", "PETG"];
 const LETTERING = ["Raised", "Flush"];
 const FACE_DOWN = ["Back", "Front"];
+const BORDERS = ["None", "Border"];
 const PALETTE = {
   Black: "#000000", White: "#FFFFFF", Grey: "#8E9089", Red: "#C12E1F",
   Yellow: "#F4EE2A", Orange: "#FF6A13", Blue: "#0A2989", Green: "#00AE42",
@@ -22,12 +23,12 @@ const PALETTE = {
 const ELEMENTS = [  // key, label (as the PC's CSV column "<label> colour"), default
   ["plate", "Plate", "Black"], ["name", "Name", "Grey"], ["role", "Role", "Grey"],
   ["nation", "Nationality", "Red"], ["projects", "Projects", "Grey"], ["stars", "Rank stars", "Yellow"],
-  ["back", "Back text", "Yellow"],
+  ["back", "Back text", "Yellow"], ["border", "Border", "Yellow"],
 ];
 const NATIONS = ["NZL", "AUS", "GBR", "ITA", "USA", "CAN", "IRL", "ZAF", "FRA", "DEU", "ESP", "NLD", "FJI",
   "WSM", "TON", "IND", "PHL", "CHN", "JPN", "KOR"];
 const CSV_COLUMNS = ["Surname", "First name", "Role", "Nationality", "Second nationality", "Projects",
-  "Back text", "Plate type", "Size", "Shape", "Material", "Lettering", "Face down", "Quantity",
+  "Back text", "Plate type", "Size", "Shape", "Material", "Lettering", "Face down", "Border", "Quantity",
   ...ELEMENTS.map(e => `${e[1]} colour`), "Order ID"];
 
 const KEY_ORDERS = "plates.orders", KEY_LAST = "plates.last";
@@ -54,7 +55,16 @@ function buildForm() {
   fillSelect("material", MATERIALS);
   fillSelect("lettering", LETTERING);
   fillSelect("face_down", FACE_DOWN);
-  $("#nations").innerHTML = NATIONS.map(n => `<option value="${n}">`).join("");
+  fillSelect("border", BORDERS);
+  for (const n of ["nation1", "nation2"]) {
+    const sel = form.elements[n], other = form.elements[n + "_other"];
+    sel.innerHTML = (n === "nation2" ? '<option value="">None</option>' : "") +
+      NATIONS.map(c => `<option>${c}</option>`).join("") + '<option value="other">Other…</option>';
+    sel.addEventListener("change", () => {
+      other.hidden = sel.value !== "other";
+      if (!other.hidden) other.focus();
+    });
+  }
   $("#colours").innerHTML = ELEMENTS.map(([key, label]) => `
     <div class="colour"><span>${label}</span><div class="chips" data-key="${key}">
       ${Object.entries(PALETTE).map(([n, hex]) =>
@@ -91,8 +101,9 @@ function resetForm(keepPlate) {
   const last = JSON.parse(localStorage.getItem(KEY_LAST) || "{}");
   editingId = null;
   $("#save").textContent = "Save order";
-  for (const n of ["surname", "first", "role", "nation2", "projects"]) form.elements[n].value = "";
-  form.elements.nation1.value = "NZL";
+  for (const n of ["surname", "first", "role", "projects"]) form.elements[n].value = "";
+  setNation("nation1", "NZL");
+  setNation("nation2", "");
   form.elements.quantity.value = 1;
   const plate = keepPlate ? last.plate || {} : {};
   form.elements.tier.value = "Standard";
@@ -101,9 +112,24 @@ function resetForm(keepPlate) {
   form.elements.material.value = plate.material || SIZES[form.elements.size.value].material;
   form.elements.lettering.value = plate.lettering || "Raised";
   form.elements.face_down.value = plate.face_down || "Back";
+  form.elements.border.value = plate.border || "None";
   form.elements.back.value = plate.back ?? "";
   for (const [key, , def] of ELEMENTS) setColour(key, (last.colours || {})[key] || def);
   draw();
+}
+
+function getNation(n) {
+  const sel = form.elements[n];
+  return (sel.value === "other" ? form.elements[n + "_other"].value : sel.value).trim().toUpperCase();
+}
+
+function setNation(n, code) {
+  const sel = form.elements[n], other = form.elements[n + "_other"];
+  code = (code || "").trim().toUpperCase();
+  const listed = code === "" ? n === "nation2" : NATIONS.includes(code);
+  sel.value = listed ? code : "other";
+  other.value = listed ? "" : code;
+  other.hidden = listed;
 }
 
 function readForm() {
@@ -111,10 +137,10 @@ function readForm() {
   return {
     info: {
       surname: f.surname.value.trim(), first: f.first.value.trim(), role: f.role.value.trim(),
-      nations: [f.nation1.value.trim().toUpperCase(), f.nation2.value.trim().toUpperCase()],
+      nations: [getNation("nation1"), getNation("nation2")],
       projects: f.projects.value.trim(), back: f.back.value.trim(),
       tier: f.tier.value, size: f.size.value, shape: f.shape.value, material: f.material.value,
-      lettering: f.lettering.value, face_down: f.face_down.value,
+      lettering: f.lettering.value, face_down: f.face_down.value, border: f.border.value,
     },
     colours: { ...colours },
     quantity: Math.max(1, Math.min(50, parseInt(f.quantity.value, 10) || 1)),
@@ -124,9 +150,10 @@ function readForm() {
 function loadIntoForm(order) {
   const f = form.elements, i = order.info;
   f.surname.value = i.surname; f.first.value = i.first; f.role.value = i.role;
-  f.nation1.value = i.nations[0] || ""; f.nation2.value = i.nations[1] || "";
+  setNation("nation1", i.nations[0] || "NZL"); setNation("nation2", i.nations[1] || "");
   f.projects.value = i.projects; f.back.value = i.back;
   for (const k of ["tier", "size", "shape", "material", "lettering", "face_down"]) f[k].value = i[k];
+  f.border.value = i.border || "None";
   f.quantity.value = order.quantity;
   for (const [key, , def] of ELEMENTS) setColour(key, order.colours[key] || def);
   draw();
@@ -152,7 +179,7 @@ function saveOrder(e) {
   if (bad.length) return toast(bad.join(" · "));
   localStorage.setItem(KEY_LAST, JSON.stringify({
     plate: { size: o.info.size, shape: o.info.shape, material: o.info.material, lettering: o.info.lettering,
-             face_down: o.info.face_down, back: o.info.back },
+             face_down: o.info.face_down, border: o.info.border, back: o.info.back },
     colours: o.colours }));
   const list = loadOrders();
   // an edited order gets a new id, so the PC queues the new version even if the old one was sent
@@ -233,7 +260,7 @@ function toCsv(orders) {
   for (const o of orders) {
     const i = o.info;
     rows.push([i.surname, i.first, i.role, i.nations[0], i.nations[1], i.projects, i.back, i.tier, i.size,
-      i.shape, i.material, i.lettering, i.face_down, o.quantity, ...ELEMENTS.map(e => o.colours[e[0]] || e[2]),
+      i.shape, i.material, i.lettering, i.face_down, i.border || "None", o.quantity, ...ELEMENTS.map(e => o.colours[e[0]] || e[2]),
       o.id]);
   }
   return "﻿" + rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
@@ -320,24 +347,35 @@ function draw() {
   const o = readForm(), i = o.info, c = { ...o.colours };
   for (const [k, , d] of ELEMENTS) c[k] = PALETTE[c[k] || d];
   const size = SIZES[i.size], L = size.L, W = size.W;
-  const s = W / 30, k = i.shape === "Trapezoid" ? 0.86 : 1, sk = s * k;
+  const s = W / 30, k = i.shape === "Trapezoid" ? 0.86 : 1;
   const [taper, r] = shapeParams(size, i.shape);
-  const path = outlinePath(L, W, taper, r);
+  const plate = outlinePath(L, W, taper, r);
+  // a border: a rim inset from the edge; the text is laid out as on the smaller plate inside it (as the PC does)
+  const bi = 0.8 * s, bw = 1.0 * s, gap = i.border === "Border" ? bi + bw + 0.4 * s : 0;
+  const f = (W - 2 * gap) / W, sk = s * k * f;
+  const path = gap ? outlinePath(L - 2 * gap, W - 2 * gap, taper * f, Math.max(r - gap, 0.5)) : plate;
   const lead = size.fixing === "hole" ? -L / 2 + 11 : size.fixing === "slot" ? -L / 2 + 13.5 : -L / 2 + 6 * s;
   const top = 12.6 * sk, bottom = -12.5 * sk;
-  const textX = Math.max(lead, xLimit(path, L, [top, bottom], 1.2 * s, -1));
-  const projX = xLimit(path, L, [bottom, -4 * sk], 2 * s, 1);
-  const starX = xLimit(path, L, [12.85 * sk, 7 * sk], 1.5 * s, 1);
+  const textX = Math.max(lead, xLimit(path, L, [top, bottom], 1.2 * s * f, -1));
+  const projX = xLimit(path, L, [bottom, -4 * sk], 2 * s * f, 1);
+  const starX = xLimit(path, L, [12.85 * sk, 7 * sk], 1.5 * s * f, 1);
 
   const sc = Math.min((canvas.width - 40) / L, (canvas.height - 60) / W);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(sc, 0, 0, -sc, canvas.width / 2, canvas.height / 2 - 12);  // mm, y up
   ctx.fillStyle = c.plate;
-  ctx.fill(path);
+  ctx.fill(plate);
   ctx.strokeStyle = "#5a6068";
   ctx.lineWidth = 0.3;
-  ctx.stroke(path);
+  ctx.stroke(plate);
+  if (gap) {
+    const fo = (W - 2 * bi) / W, fi = (W - 2 * (bi + bw)) / W;
+    const rim = outlinePath(L - 2 * bi, W - 2 * bi, taper * fo, Math.max(r - bi, 0.2));
+    rim.addPath(outlinePath(L - 2 * (bi + bw), W - 2 * (bi + bw), taper * fi, Math.max(r - bi - bw, 0.2)));
+    ctx.fillStyle = c.border;
+    ctx.fill(rim, "evenodd");
+  }
   ctx.fillStyle = "#2c3036";  // the fixing, in the background colour
   if (size.fixing === "hole") {
     ctx.beginPath(); ctx.arc(-L / 2 + 5.5, 0, 2.5, 0, 2 * Math.PI); ctx.fill();

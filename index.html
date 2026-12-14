@@ -32,8 +32,10 @@
       <label>Role <input name="role" required autocapitalize="characters">
         <small>Long roles wrap by themselves; | forces a break</small></label>
       <div class="pair">
-        <label>Nationality <input name="nation1" list="nations" value="NZL" required autocapitalize="characters"></label>
-        <label>Second <input name="nation2" list="nations" autocapitalize="characters"></label>
+        <label>Nationality <select name="nation1"></select>
+          <input name="nation1_other" class="other" placeholder="3-letter code" maxlength="3" autocapitalize="characters" hidden></label>
+        <label>Second <select name="nation2"></select>
+          <input name="nation2_other" class="other" placeholder="3-letter code" maxlength="3" autocapitalize="characters" hidden></label>
       </div>
       <label>Projects <input name="projects" autocapitalize="characters">
         <small>Optional; | for a second line, e.g. RWS | BUSHMASTER</small></label>
@@ -55,6 +57,7 @@
         <label>Lettering <select name="lettering"></select></label>
         <label>Face on the bed <select name="face_down"></select></label>
       </div>
+      <label>Border <select name="border"></select></label>
       <label class="qty">Quantity <input name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </fieldset>
 
@@ -90,7 +93,6 @@
 </main>
 
 <div id="toast" role="status" hidden></div>
-<datalist id="nations"></datalist>
 <script src="app.js"></script>
 </body>
 </html>

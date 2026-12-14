@@ -182,7 +182,7 @@ function renderOrders() {
       <div class="state ${o.sent ? "sent" : "new"}">${o.sent ? "Sent" : "New"}</div>
       <div class="what">${esc(i.role.replace(/\|/g, " "))}${i.projects ? " · " + esc(i.projects.replace(/\|/g, "/")) : ""}<br>${esc(what)}</div>
       <div class="row-actions">
-        <button data-act="edit">Edit</button><button data-act="copy">Copy</button><button data-act="delete">Delete</button>
+        <button data-act="edit">Edit</button><button data-act="copy">Copy</button>${o.sent ? '<button data-act="resend">Send again</button>' : ""}<button data-act="delete">Delete</button>
       </div></li>`;
   }).join("");
 }
@@ -197,6 +197,11 @@ $("#orders").addEventListener("click", e => {
   const id = b.closest("li").dataset.id;
   const list = loadOrders();
   const o = list.find(x => x.id === id);
+  if (b.dataset.act === "resend") {  // back to New: the PC skips it if the first send did arrive
+    saveOrders(list.map(x => x.id === id ? { ...x, sent: false } : x));
+    toast("Marked as new: press Send");
+    return;
+  }
   if (b.dataset.act === "delete") {
     if (confirm(`Delete the order for ${o.info.surname.toUpperCase()}?` + (o.sent ? " (It has been sent: this only removes it from the phone.)" : ""))) {
       saveOrders(list.filter(x => x.id !== id));

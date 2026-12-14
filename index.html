@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181b">
+<title>Name Plates</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>Name Plates</h1>
+  <nav>
+    <button class="tab on" data-view="new">New order</button>
+    <button class="tab" data-view="orders">Orders <span id="badge" hidden></span></button>
+  </nav>
+</header>
+
+<main>
+<section id="view-new">
+  <canvas id="preview" width="700" height="330" aria-label="Plate preview"></canvas>
+  <p class="note">Rough preview. The PC makes the exact layout when it builds the batch.</p>
+
+  <form id="form" autocomplete="off">
+    <fieldset>
+      <legend>Details</legend>
+      <label>Surname <input name="surname" required autocapitalize="characters"></label>
+      <label>First name <input name="first" required autocapitalize="characters"></label>
+      <label>Role <input name="role" required autocapitalize="characters">
+        <small>Long roles wrap by themselves; | forces a break</small></label>
+      <div class="pair">
+        <label>Nationality <input name="nation1" list="nations" value="NZL" required autocapitalize="characters"></label>
+        <label>Second <input name="nation2" list="nations" autocapitalize="characters"></label>
+      </div>
+      <label>Projects <input name="projects" autocapitalize="characters">
+        <small>Optional; | for a second line, e.g. RWS | BUSHMASTER</small></label>
+      <label>Back text <input name="back" autocapitalize="characters">
+        <small>Optional; | between lines (up to 4)</small></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Plate</legend>
+      <div class="pair">
+        <label>Plate type <select name="tier"></select></label>
+        <label>Size <select name="size"></select></label>
+      </div>
+      <div class="pair">
+        <label>Shape <select name="shape"></select></label>
+        <label>Material <select name="material"></select></label>
+      </div>
+      <div class="pair">
+        <label>Lettering <select name="lettering"></select></label>
+        <label>Face on the bed <select name="face_down"></select></label>
+      </div>
+      <label class="qty">Quantity <input name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Colours</legend>
+      <div id="colours"></div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="primary" id="save">Save order</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+  </form>
+</section>
+
+<section id="view-orders" hidden>
+  <div id="orders-empty" class="note">No orders yet.</div>
+  <ul id="orders"></ul>
+  <div class="actions sticky">
+    <button class="primary" id="send">Send new orders to OneDrive</button>
+  </div>
+  <details class="help">
+    <summary>How sending works</summary>
+    <p>Send makes one file with every order not sent yet and opens Android's Share menu. Choose
+      <b>OneDrive</b> and save it in the <b>Plate Orders</b> folder. The PC picks it up from there and
+      queues the orders for the next batch. If your phone cannot share files, the file downloads
+      instead: move it into OneDrive &gt; Plate Orders.</p>
+    <p>Sending an order again does not queue it twice. To change an order already sent, edit it and
+      send again: it goes through as a new order, so delete the old one in the PC's queue folder.</p>
+  </details>
+</section>
+</main>
+
+<div id="toast" role="status" hidden></div>
+<datalist id="nations"></datalist>
+<script src="app.js"></script>
+</body>
+</html>

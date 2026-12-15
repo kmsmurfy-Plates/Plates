@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "about": "Plate designs, read by the PC engine (engine/plate_engine.py) and the phone app. Sizes and positions are in mm on a 30 mm tall keyring and scale with the plate. y is up from the plate's centre line; x is 'left' (start of the text area, after the fixing), 'right' (its far end) or 'center'. h is capital-letter height. A text's y is its baseline unless valign says otherwise.",
+  "fonts": {
+    "text": {"file": "ARIALNB.TTF", "cad": "C:\\Windows\\Fonts\\ARIALNB.TTF",
+             "css": "\"Arial Narrow\", \"sans-serif-condensed\", \"Roboto Condensed\", sans-serif"},
+    "symbol": {"file": "seguisym.ttf", "cad": "Segoe UI Symbol",
+               "css": "\"Segoe UI Symbol\", \"Noto Sans Symbols 2\", \"Noto Sans Symbols\", sans-serif"}
+  },
+  "back": {"field": "back", "colour": "back", "max_lines": 4},
+  "decorations_about": "Symbols from the symbol font, by group: [name, Unicode code point, smallest printable height in mm]. Each was built as a solid; the smallest height keeps its lines and gaps 0.42 mm or wider (0.4 nozzle).",
+  "decorations": [
+    ["Symbols", [["Heart", "2665", 3], ["Star", "2605", 4], ["Crown", "265B", 12], ["Flower", "273F", 3], ["Clover", "2618", 4.5],
+                 ["Club", "2663", 3], ["Diamond", "2666", 3], ["Spade", "2660", 3], ["Snowflake", "2744", 10], ["Sun", "2600", 5],
+                 ["Moon", "263E", 12], ["Lightning", "26A1", 12], ["Music note", "266A", 6], ["Music notes", "266B", 6],
+                 ["Peace", "262E", 7], ["Tick", "2714", 3.5], ["Cross", "271D", 5], ["Fleur-de-lis", "269C", 12]]],
+    ["Sport", [["Football", "26BD", 9], ["Rugby ball", "1F3C9", 10], ["Cricket", "1F3CF", 3], ["Golf", "26F3", 4.5],
+               ["Trophy", "1F3C6", 7], ["Medal", "1F3C5", 12], ["Bike", "1F6B2", 9]]],
+    ["Travel and outdoors", [["Plane", "2708", 4], ["Anchor", "2693", 7], ["Boat", "26F5", 4.5], ["Car", "1F697", 4],
+                             ["Mountain", "26F0", 3], ["Wave", "1F30A", 3], ["Fish", "1F41F", 3]]],
+    ["Animals", [["Paw", "1F43E", 5], ["Dog", "1F415", 7], ["Cat", "1F408", 6], ["Horse", "1F40E", 4.5], ["Bird", "1F426", 4]]],
+    ["Occasions", [["Christmas tree", "1F384", 3], ["Present", "1F381", 5], ["Cake", "1F382", 5], ["Balloon", "1F388", 3]]],
+    ["Other", [["Key", "1F511", 5], ["Camera", "1F4F7", 3], ["Coffee", "2615", 6]]]
+  ],
+  "designs": [
+    {
+      "id": "f1",
+      "label": "Team plate (F1 style)",
+      "about": "Surname and first name, role, nationality, optional projects bottom right and rank stars top right.",
+      "fields": [
+        {"key": "surname", "label": "Surname", "required": true},
+        {"key": "first", "label": "First name"},
+        {"key": "role", "label": "Role", "hint": "Long roles wrap by themselves; | forces a break", "max_lines": 2},
+        {"key": "nation", "label": "Nationality", "type": "nations"},
+        {"key": "projects", "label": "Projects", "hint": "Optional; | for a second line", "max_lines": 2},
+        {"key": "stars", "label": "Rank stars", "type": "choice", "options": ["0", "1", "2"], "default": "0"},
+        {"key": "back", "label": "Back text", "hint": "Optional; | between lines (up to 4)", "max_lines": 4},
+        {"key": "decor", "label": "Decoration", "type": "decoration"},
+        {"key": "decor_place", "label": "Decoration place", "type": "choice",
+         "options": ["Beside the surname", "On the back"], "default": "Beside the surname"}
+      ],
+      "decor": {"target": "surname", "size": 0.95,
+                "places": {"Beside the surname": "right", "On the back": "back"}},
+      "colours": [["plate", "Plate", "Black"], ["name", "Name", "Grey"], ["role", "Role", "Grey"],
+                  ["nation", "Nationality", "Red"], ["projects", "Projects", "Grey"], ["stars", "Rank stars", "Yellow"],
+                  ["back", "Back text", "Yellow"], ["border", "Border", "Yellow"], ["decor", "Decoration", "Red"]],
+      "elements": [
+        {"id": "stars", "type": "glyphs", "glyph": "\u2605", "font": "symbol", "count": "stars",
+         "x": "right", "inset": 1.5, "y": 12.85, "valign": "top", "h": 6.0, "line_step": 1.057, "colour": "stars"},
+        {"id": "projects", "field": "projects", "x": "right", "inset": 2.0, "y": -12.5, "valign": "bottom",
+         "h": 3.5, "line_step": 1.483, "min_scale": 0.8, "colour": "projects"},
+        {"id": "surname", "field": "surname", "x": "left", "y": 7.1, "h": 5.5, "min_scale": 0.6, "colour": "name"},
+        {"id": "first", "field": "first", "x": "left", "y": 1.7, "h": 4.0, "min_scale": 0.7, "colour": "name"},
+        {"id": "role", "field": "role", "x": "left", "y": -3.4, "valign": "middle", "h": 3.5,
+         "wrap": {"h": 3.2, "line_step": 1.3125}, "min_scale": 0.8, "colour": "role"},
+        {"id": "nation", "field": "nation", "x": "left", "y": -12.5, "h": 4.0, "min_scale": 0.8, "colour": "nation"}
+      ]
+    },
+    {
+      "id": "centred",
+      "label": "Name, centred",
+      "about": "A big name with an optional second line, centred. Gifts, pet tags, luggage tags.",
+      "fields": [
+        {"key": "name", "label": "Name", "required": true},
+        {"key": "line2", "label": "Second line", "hint": "Optional, e.g. a surname, a message or a phone number"},
+        {"key": "back", "label": "Back text", "hint": "Optional; long text wraps by itself, | forces a break", "max_lines": 4},
+        {"key": "decor", "label": "Decoration", "type": "decoration"},
+        {"key": "decor_place", "label": "Decoration place", "type": "choice",
+         "options": ["Both sides", "Left of the name", "Right of the name", "On the back"], "default": "Both sides"}
+      ],
+      "decor": {"target": "main", "size": 0.75,
+                "places": {"Both sides": "both", "Left of the name": "left", "Right of the name": "right",
+                           "On the back": "back"}},
+      "colours": [["plate", "Plate", "Black"], ["name", "Name", "White"], ["line2", "Second line", "Yellow"],
+                  ["back", "Back text", "White"], ["border", "Border", "Yellow"], ["decor", "Decoration", "Red"]],
+      "elements": [
+        {"id": "main", "type": "stack", "x": "center", "y": 0, "max_h": 21, "gap": 0.55,
+         "lines": [{"field": "name", "h": 10, "min_scale": 0.45, "colour": "name"},
+                   {"field": "line2", "h": 5, "min_scale": 0.6, "colour": "line2"}]}
+      ]
+    },
+    {
+      "id": "luggage",
+      "label": "Luggage tag",
+      "about": "A big name, an optional second line, and an optional phone number printed small underneath.",
+      "plate": {"size": "Luggage tag"},
+      "fields": [
+        {"key": "name", "label": "Name", "required": true},
+        {"key": "line2", "label": "Second line", "hint": "Optional, e.g. a town or a message"},
+        {"key": "phone", "label": "Phone number", "hint": "Optional, printed small under the name"},
+        {"key": "back", "label": "Back text", "hint": "Optional; long text wraps by itself, | forces a break", "max_lines": 4},
+        {"key": "decor", "label": "Decoration", "type": "decoration"},
+        {"key": "decor_place", "label": "Decoration place", "type": "choice",
+         "options": ["Both sides", "Left of the name", "Right of the name", "On the back"], "default": "Both sides"}
+      ],
+      "decor": {"target": "main", "size": 0.75,
+                "places": {"Both sides": "both", "Left of the name": "left", "Right of the name": "right",
+                           "On the back": "back"}},
+      "colours": [["plate", "Plate", "Black"], ["name", "Name", "White"], ["line2", "Second line", "Yellow"],
+                  ["phone", "Phone number", "White"], ["back", "Back text", "White"], ["border", "Border", "Yellow"],
+                  ["decor", "Decoration", "Red"]],
+      "elements": [
+        {"id": "main", "type": "stack", "x": "center", "y": 0, "max_h": 21, "gap": 0.6,
+         "lines": [{"field": "name", "h": 10, "min_scale": 0.45, "colour": "name"},
+                   {"field": "line2", "h": 5, "min_scale": 0.6, "colour": "line2"},
+                   {"field": "phone", "h": 3.0, "min_scale": 0.8, "colour": "phone"}]}
+      ]
+    },
+    {
+      "id": "sports",
+      "label": "Sports team",
+      "about": "Player name, position and club on the left, a big shirt number on the right.",
+      "fields": [
+        {"key": "surname", "label": "Surname", "required": true},
+        {"key": "first", "label": "First name"},
+        {"key": "number", "label": "Number", "hint": "Shirt number, up to 3 characters"},
+        {"key": "position", "label": "Position"},
+        {"key": "club", "label": "Club or team"},
+        {"key": "back", "label": "Back text", "hint": "Optional; long text wraps by itself, | forces a break", "max_lines": 4},
+        {"key": "decor", "label": "Decoration", "type": "decoration"},
+        {"key": "decor_place", "label": "Decoration place", "type": "choice",
+         "options": ["Beside the number", "On the back"], "default": "Beside the number"}
+      ],
+      "decor": {"target": "number", "size": 0.5,
+                "places": {"Beside the number": "left", "On the back": "back"}},
+      "colours": [["plate", "Plate", "Blue"], ["name", "Name", "White"], ["number", "Number", "Yellow"],
+                  ["position", "Position", "White"], ["club", "Club", "Yellow"], ["back", "Back text", "White"],
+                  ["border", "Border", "Yellow"], ["decor", "Decoration", "White"]],
+      "elements": [
+        {"id": "number", "field": "number", "x": "right", "inset": 1.6, "y": 1.5, "valign": "middle", "h": 13,
+         "min_scale": 0.6, "colour": "number"},
+        {"id": "main", "type": "stack", "x": "left", "y": 0, "max_h": 23, "gap": 0.45,
+         "lines": [{"field": "surname", "h": 6.0, "min_scale": 0.6, "colour": "name"},
+                   {"field": "first", "h": 4.2, "min_scale": 0.7, "colour": "name"},
+                   {"field": "position", "h": 3.4, "min_scale": 0.8, "colour": "position"},
+                   {"field": "club", "h": 3.4, "min_scale": 0.8, "colour": "club"}]}
+      ]
+    }
+  ]
+}

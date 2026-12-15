@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#16181b">
 <title>Name Plates</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,85 +14,102 @@
 <header>
   <h1>Name Plates</h1>
   <nav>
-    <button class="tab on" data-view="new">New order</button>
+    <button class="tab on" data-view="new">New</button>
     <button class="tab" data-view="orders">Orders <span id="badge" hidden></span></button>
   </nav>
 </header>
 
-<main>
 <section id="view-new">
-  <canvas id="preview" width="700" height="330" aria-label="Plate preview"></canvas>
-  <p class="note">Rough preview. The PC makes the exact layout when it builds the batch.</p>
-
-  <form id="form" autocomplete="off">
-    <fieldset>
-      <legend>Details</legend>
-      <label>Surname <input name="surname" required autocapitalize="characters"></label>
-      <label>First name <input name="first" required autocapitalize="characters"></label>
-      <label>Role <input name="role" required autocapitalize="characters">
-        <small>Long roles wrap by themselves; | forces a break</small></label>
-      <div class="pair">
-        <label>Nationality <select name="nation1"></select>
-          <input name="nation1_other" class="other" placeholder="3-letter code" maxlength="3" autocapitalize="characters" hidden></label>
-        <label>Second <select name="nation2"></select>
-          <input name="nation2_other" class="other" placeholder="3-letter code" maxlength="3" autocapitalize="characters" hidden></label>
-      </div>
-      <label>Projects <input name="projects" autocapitalize="characters">
-        <small>Optional; | for a second line, e.g. RWS | BUSHMASTER</small></label>
-      <label>Back text <input name="back" autocapitalize="characters">
-        <small>Optional; | between lines (up to 4)</small></label>
-    </fieldset>
-
-    <fieldset>
-      <legend>Plate</legend>
-      <div class="pair">
-        <label>Plate type <select name="tier"></select></label>
-        <label>Size <select name="size"></select></label>
-      </div>
-      <div class="pair">
-        <label>Shape <select name="shape"></select></label>
-        <label>Material <select name="material"></select></label>
-      </div>
-      <div class="pair">
-        <label>Lettering <select name="lettering"></select></label>
-        <label>Face on the bed <select name="face_down"></select></label>
-      </div>
-      <label>Border <select name="border"></select></label>
-      <label class="qty">Quantity <input name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
-    </fieldset>
-
-    <fieldset>
-      <legend>Colours</legend>
-      <div id="colours"></div>
-    </fieldset>
-
-    <div class="actions">
-      <button type="submit" class="primary" id="save">Save order</button>
-      <button type="button" id="clear">Clear</button>
+  <!-- the preview stays in sight while the steps below scroll; tap it to turn the plate over -->
+  <div id="stage">
+    <div id="preview-wrap">
+      <canvas id="preview" width="720" height="300" aria-label="Plate preview: tap to turn it over"></canvas>
     </div>
-  </form>
+    <div id="under">
+      <div id="status" role="status"></div>
+      <button id="flip" type="button" aria-label="Turn the plate over"><span id="side">Front</span> ⟲</button>
+    </div>
+  </div>
+
+  <main>
+    <ol id="steps">
+      <li><button type="button" data-step="0">Design</button></li>
+      <li><button type="button" data-step="1">Words</button></li>
+      <li><button type="button" data-step="2">Colours</button></li>
+      <li><button type="button" data-step="3">Finish</button></li>
+    </ol>
+
+    <form id="form" autocomplete="off" novalidate>
+      <div class="step" data-step="0">
+        <h2>What are we making?</h2>
+        <div id="designs" class="cards"></div>
+        <h3>Size</h3>
+        <div class="seg" data-plate="size"></div>
+        <h3>Shape</h3>
+        <div class="seg" data-plate="shape"></div>
+      </div>
+
+      <div class="step" data-step="1" hidden>
+        <h2 id="words-title">Words</h2>
+        <div id="fields"></div>
+      </div>
+
+      <div class="step" data-step="2" hidden>
+        <h2>Colours</h2>
+        <label class="switch"><input type="checkbox" id="border"> Border round the front</label>
+        <div id="colours"></div>
+      </div>
+
+      <div class="step" data-step="3" hidden>
+        <h2>Finish</h2>
+        <h3>Quantity</h3>
+        <div class="stepper">
+          <button type="button" data-q="-1" aria-label="One fewer">−</button>
+          <input name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="Quantity">
+          <button type="button" data-q="1" aria-label="One more">+</button>
+        </div>
+        <details id="printing">
+          <summary>Printing options</summary>
+          <h3>Material</h3><div class="seg" data-plate="material"></div>
+          <h3>Lettering</h3><div class="seg" data-plate="lettering"></div>
+          <small>Flush: the letters are set into the plate, level with it.</small>
+          <h3>Face on the print bed</h3><div class="seg" data-plate="face_down"></div>
+          <small>That face takes the bed's texture. Front down needs flush lettering.</small>
+        </details>
+        <div id="summary"></div>
+      </div>
+    </form>
+  </main>
+
+  <div id="bar">
+    <button type="button" id="prev">‹ Back</button>
+    <button type="button" id="clear" class="quiet">Clear</button>
+    <button type="button" id="next" class="primary">Next ›</button>
+  </div>
 </section>
 
 <section id="view-orders" hidden>
-  <div id="orders-empty" class="note">No orders yet.</div>
-  <ul id="orders"></ul>
-  <div class="actions sticky">
+  <main>
+    <div id="orders-empty" class="note">No orders yet.</div>
+    <ul id="orders"></ul>
+    <details class="help">
+      <summary>How sending works</summary>
+      <p>Send makes one file with every order not sent yet and opens Android's Share menu. Choose
+        <b>OneDrive</b> and save it in the <b>Plate Orders</b> folder. The PC picks it up from there and
+        queues the orders for the next batch. If your phone cannot share files, the file downloads
+        instead: move it into OneDrive &gt; Plate Orders.</p>
+      <p>Sending an order again does not queue it twice. To change an order already sent, edit it and
+        send again: it goes through as a new order, so delete the old one in the PC's queue folder.</p>
+      <p>If a send did not arrive, press <b>Send again</b> on those orders and send once more.</p>
+    </details>
+  </main>
+  <div id="bar-orders" class="bar">
     <button class="primary" id="send">Send new orders to OneDrive</button>
   </div>
-  <details class="help">
-    <summary>How sending works</summary>
-    <p>Send makes one file with every order not sent yet and opens Android's Share menu. Choose
-      <b>OneDrive</b> and save it in the <b>Plate Orders</b> folder. The PC picks it up from there and
-      queues the orders for the next batch. If your phone cannot share files, the file downloads
-      instead: move it into OneDrive &gt; Plate Orders.</p>
-    <p>Sending an order again does not queue it twice. To change an order already sent, edit it and
-      send again: it goes through as a new order, so delete the old one in the PC's queue folder.</p>
-    <p>If a send did not arrive, press <b>Send again</b> on those orders and send once more.</p>
-  </details>
 </section>
-</main>
 
 <div id="toast" role="status" hidden></div>
+<script src="layout.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

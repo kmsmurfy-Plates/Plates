@@ -440,16 +440,30 @@ function glyph(ch, colour) {  // the symbol as a silhouette in one colour (colou
   if (glyphCache.has(key)) return glyphCache.get(key);
   const c = document.createElement("canvas");
   c.width = c.height = 320;
-  const g = c.getContext("2d");
+  const g = c.getContext("2d", { willReadFrequently: true });
   g.font = `200px ${SYMBOL_FONT}`;
-  const m = g.measureText(ch);
-  const L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight, A = m.actualBoundingBoxAscent, D = m.actualBoundingBoxDescent;
-  g.fillStyle = "#000";
-  g.fillText(ch, 20 + L, 20 + A);
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  g.fillStyle = "#888";  // one-colour symbols come out grey; colour emoji keep their own colours
+  g.fillText(ch, 160, 160);
+  // the ink box from the drawn pixels (Android measures a colour emoji as its whole square), and an emoji's
+  // black detail (a football's patches, a camera's lens) kept as gaps, as the printed symbol has them
+  const img = g.getImageData(0, 0, 320, 320), a = img.data;
+  let x0 = 320, y0 = 320, x1 = -1, y1 = -1;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i + 3] <= 40) continue;
+    const p = i / 4, x = p % 320, y = (p - x) / 320;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    a[i + 3] = (0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]) / 255 < 0.2 ? 0 : 255;
+  }
+  g.putImageData(img, 0, 0);
   g.globalCompositeOperation = "source-in";
   g.fillStyle = colour;
   g.fillRect(0, 0, c.width, c.height);
-  const out = { c, sx: 20, sy: 20, sw: Math.max(L + R, 1), sh: Math.max(A + D, 1) };
+  const out = x1 < 0 ? { c, sx: 0, sy: 0, sw: 1, sh: 1 } : { c, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1 };
   glyphCache.set(key, out);
   return out;
 }

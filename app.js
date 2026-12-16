@@ -62,6 +62,9 @@ function useDesign(id, keepFields = true) {
     plate: { ...P.PLATE_DEFAULTS, ...(d.plate || {}), ...(mem.plate || {}) },
     colours: { ...Object.fromEntries(d.colours.map(([k, , c]) => [k, c])), ...(mem.colours || {}) },
     quantity: state && keepFields ? state.quantity : 1,
+    customer: state ? state.customer || "" : "",  // kept for the next plate too (a team is one customer)
+    price: state ? state.price || "" : "",
+    mobile: state ? state.mobile || "" : "",
   };
   if (!state.plate.material) state.plate.material = P.SIZES[state.plate.size].material;
   side = "front";
@@ -70,7 +73,9 @@ function useDesign(id, keepFields = true) {
 
 function order() {
   return { design: state.design, fields: { ...state.fields }, plate: { ...state.plate },
-           colours: { ...state.colours }, quantity: state.quantity };
+           colours: { ...state.colours }, quantity: state.quantity,
+           customer: (state.customer || "").trim(), price: (state.price || "").trim().replace(/^\$/, ""),
+           mobile: (state.mobile || "").trim() };
 }
 
 // ---------------------------------------------------------------- step 1: design, size, shape
@@ -223,6 +228,9 @@ $("#colours").addEventListener("click", e => {
 });
 
 // ---------------------------------------------------------------- step 4: finish
+form.elements.customer.addEventListener("input", e => { state.customer = e.target.value; });
+form.elements.price.addEventListener("input", e => { state.price = e.target.value; });
+form.elements.mobile.addEventListener("input", e => { state.mobile = e.target.value; });
 form.elements.quantity.addEventListener("input", () => {
   state.quantity = Math.max(1, Math.min(50, parseInt(form.elements.quantity.value, 10) || 1));
 });
@@ -293,7 +301,8 @@ function saveOrder() {
   localStorage.setItem(KEY_LAST, JSON.stringify(last));
   const list = loadOrders();
   // an edited order gets a new id, so the PC queues the new version even if the old one was sent
-  const record = { id: newId(), created: new Date().toISOString(), sent: false, ...o };
+  // a new or changed order needs a fresh proof and approval
+  const record = { id: newId(), created: new Date().toISOString(), sent: false, proofAt: null, approvedAt: null, ...o };
   const at = list.findIndex(x => x.id === editingId);
   if (at >= 0) list[at] = record; else list.unshift(record);
   saveOrders(list);
@@ -316,14 +325,19 @@ function renderOrders() {
   $("#orders-empty").hidden = list.length > 0;
   $("#send").disabled = !unsent;
   $("#send").textContent = unsent ? `Send ${unsent} new order${unsent > 1 ? "s" : ""} to OneDrive` : "Nothing new to send";
+  const when = t => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   $("#orders").innerHTML = list.map(o => {
     const d = designs.byId[o.design], p = P.plateOf(o);
-    const what = [d ? d.label : o.design, p.size, p.shape, p.material, o.quantity > 1 ? `×${o.quantity}` : ""].filter(Boolean).join(" · ");
+    const what = [d ? d.label : o.design, p.size, p.shape, p.material, o.quantity > 1 ? `×${o.quantity}` : "",
+                  o.customer ? `for ${o.customer}` : "", o.price ? `$${o.price}` : ""].filter(Boolean).join(" · ");
+    const [cls, label] = o.sent ? ["sent", "Sent"] : o.approvedAt ? ["ok", "Approved"] : o.proofAt ? ["wait", "Proof sent"] : ["new", "New"];
+    const proof = o.approvedAt ? `Approved ${when(o.approvedAt)}` : o.proofAt ? `Proof sent ${when(o.proofAt)}, waiting for a yes` : "";
     return `<li data-id="${o.id}">
       <div class="who">${esc(P.title(o, designs))}</div>
-      <div class="state ${o.sent ? "sent" : "new"}">${o.sent ? "Sent" : "New"}</div>
-      <div class="what">${esc(what)}</div>
+      <div class="state ${cls}">${label}</div>
+      <div class="what">${esc(what)}${proof ? `<br>${esc(proof)}` : ""}</div>
       <div class="row-actions">
+        ${o.sent ? "" : `<button data-act="proof">Text proof</button><button data-act="approve"${o.approvedAt ? ' class="on"' : ""}>${o.approvedAt ? "Approved ✓" : "Approved"}</button>`}
         <button data-act="edit">Edit</button><button data-act="copy">Copy</button>${o.sent ? '<button data-act="resend">Send again</button>' : ""}<button data-act="delete">Delete</button>
       </div></li>`;
   }).join("");
@@ -335,6 +349,12 @@ $("#orders").addEventListener("click", e => {
   const id = b.closest("li").dataset.id;
   const list = loadOrders();
   const o = list.find(x => x.id === id);
+  if (b.dataset.act === "proof") { sendProof(o); return; }
+  if (b.dataset.act === "approve") {
+    if (o.approvedAt && !confirm(`Take the approval off ${P.title(o, designs)}?`)) return;
+    saveOrders(list.map(x => (x.id === id ? { ...x, approvedAt: x.approvedAt ? null : new Date().toISOString() } : x)));
+    return;
+  }
   if (b.dataset.act === "resend") {  // back to New: the PC skips it if the first send did arrive
     saveOrders(list.map(x => (x.id === id ? { ...x, sent: false } : x)));
     toast("Marked as new: press Send");
@@ -347,7 +367,8 @@ $("#orders").addEventListener("click", e => {
     return;
   }
   state = { design: o.design, fields: { ...o.fields }, plate: { ...P.PLATE_DEFAULTS, ...o.plate },
-            colours: { ...o.colours }, quantity: o.quantity || 1 };
+            colours: { ...o.colours }, quantity: o.quantity || 1, customer: o.customer || "", price: o.price || "",
+            mobile: o.mobile || "" };
   useDesign(o.design, true);  // fills in anything the design has gained since
   state.plate = { ...state.plate, ...o.plate };
   state.colours = { ...state.colours, ...o.colours };
@@ -356,6 +377,10 @@ $("#orders").addEventListener("click", e => {
     editingId = null;
     for (const f of design().fields) if (f.required || f.key === "first") state.fields[f.key] = "";
   }
+  if (b.dataset.act === "copy") state.customer = state.mobile = "";  // a copy is usually for someone else
+  form.elements.customer.value = state.customer;
+  form.elements.mobile.value = state.mobile;
+  form.elements.price.value = state.price;
   renderAll();
   show("new");
   goStep(1);
@@ -395,6 +420,9 @@ async function send() {
   const list = loadOrders();
   const unsent = list.filter(o => !o.sent);
   if (!unsent.length) return;
+  const waiting = unsent.filter(o => !o.approvedAt);
+  if (waiting.length && !confirm(`Not approved yet: ${waiting.map(o => P.title(o, designs)).join(", ")}.\n\n`
+                                 + "Send anyway? (Fine for team gifts that need no proof.)")) return;
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 13);
   const name = `plate-orders_${stamp}_${unsent.length}.csv`;
   const file = new File([toCsv(unsent)], name, { type: "text/csv" });
@@ -422,13 +450,83 @@ async function send() {
 }
 $("#send").addEventListener("click", send);
 
+// ---------------------------------------------------------------- proofs: a picture to text or email to the customer
+function proofText(o) {
+  const d = designs.byId[o.design], p = P.plateOf(o);
+  const bits = [d.label.toLowerCase() === p.size.toLowerCase() ? d.label : `${d.label}, ${p.size.toLowerCase()}`];
+  if (o.quantity > 1) bits.push(`${o.quantity} plates`);
+  const total = Number(o.price) * o.quantity;
+  if (o.price) bits.push(o.quantity > 1 ? `$${o.price} each` + (isFinite(total) ? ` ($${total.toFixed(2).replace(/\.00$/, "")} total)` : "") : `$${o.price}`);
+  return `${o.customer ? `Hi ${o.customer.split(" ")[0]}, h` : "H"}ere is the proof (picture attached) of your plate "${P.title(o, designs)}": `
+       + `${bits.join(", ")}. Please check the spelling and colours. Reply YES to approve it, or tell me what to change.`;
+}
+
+async function proofImage(o) {
+  const lay = new P.Layout(o, designs, fonts);
+  const p = P.plateOf(o), d = designs.byId[o.design];
+  const front = document.createElement("canvas"), back = document.createElement("canvas");
+  paintPlate(front, lay, "front", 1000);
+  const hasBack = paintPlate(back, lay, "back", 1000);
+  const W = 1080, pad = 40, lineH = 44;
+  const size = `${P.SIZES[p.size].L} × ${P.SIZES[p.size].W} mm`;
+  const details = [`${d.label === p.size ? d.label : `${d.label} · ${p.size}`} ${size} · ${p.shape}`,
+                   `${lay.colours.plate} plate · ${p.material}${o.quantity > 1 ? ` · ${o.quantity} plates` : ""}`
+                   + (o.price ? ` · $${o.price}${o.quantity > 1 ? " each" : ""}` : "")];
+  const H = pad + 70 + 40 + front.height + (hasBack ? 50 + back.height : 0) + 30 + details.length * lineH + 30 + 90 + pad;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = "#16181b"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#f4ee2a"; g.font = "bold 46px system-ui, sans-serif";
+  let y = pad + 46;
+  g.fillText("Plate proof", pad, y);
+  g.fillStyle = "#eef0f2"; g.font = "32px system-ui, sans-serif";
+  g.textAlign = "right"; g.fillText(o.customer || "", W - pad, y); g.textAlign = "left";
+  y += 40;
+  const label = t => { g.fillStyle = "#9aa1a9"; g.font = "28px system-ui, sans-serif"; g.fillText(t, pad, y + 28); y += 40; };
+  label("Front");
+  g.drawImage(front, (W - front.width) / 2, y); y += front.height;
+  if (hasBack) { y += 10; label("Back"); g.drawImage(back, (W - back.width) / 2, y); y += back.height; }
+  y += 30;
+  g.fillStyle = "#eef0f2"; g.font = "32px system-ui, sans-serif";
+  for (const t of details) { y += lineH; g.fillText(t, pad, y); }
+  y += 50;
+  g.fillStyle = "#9aa1a9"; g.font = "28px system-ui, sans-serif";
+  g.fillText("Colours on screen are a guide. Please check the spelling.", pad, y);
+  g.fillStyle = "#f4ee2a"; g.font = "bold 32px system-ui, sans-serif";
+  g.fillText("Reply YES to approve, or tell me what to change.", pad, y + 50);
+  return new Promise(r => c.toBlob(r, "image/png"));
+}
+
+// A text to the customer's mobile: the picture is saved to the phone (newest in the gallery), then Messages opens
+// addressed to them with the words written; attach the picture with + and send. A web app cannot do both in one
+// go: a text link carries a number and words but no picture, and Share carries a picture but no number.
+async function sendProof(o) {
+  const number = (o.mobile || "").replace(/[^\d+]/g, "");
+  if (number.replace(/\D/g, "").length < 7) {
+    toast("Add the customer's mobile first (Edit › Finish)");
+    return;
+  }
+  let blob;
+  try { blob = await proofImage(o); } catch (err) { console.error(err); return toast("Could not draw the proof"); }
+  const name = `proof_${P.title(o, designs).replace(/[^A-Za-z0-9]+/g, "_")}.png`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  saveOrders(loadOrders().map(x => (x.id === o.id ? { ...x, proofAt: new Date().toISOString() } : x)));
+  toast("Picture saved. In Messages tap + and pick it, then Send");
+  setTimeout(() => openLink(`sms:${number}?body=${encodeURIComponent(proofText(o))}`), 900);
+}
+function openLink(url) { location.href = url; }
+
 // ---------------------------------------------------------------- preview
-const canvas = $("#preview"), ctx = canvas.getContext("2d");
+const canvas = $("#preview");
 let capRatio = null;
 const glyphCache = new Map();
 
 function textCap() {  // the phone's text font: capital height per pixel of font size
   if (!capRatio) {
+    const ctx = canvas.getContext("2d");
     ctx.font = `bold 100px ${TEXT_FONT}`;
     capRatio = ctx.measureText("H").actualBoundingBoxAscent / 100 || 0.716;
   }
@@ -485,11 +583,16 @@ function draw() {
   if (lay && lay.problems.length) { st.textContent = "⚠ " + lay.problems[0]; st.className = "bad"; }
   else { st.textContent = lay && lay.notes.length ? lay.notes.join(" · ") : "Tap the plate to turn it over"; st.className = ""; }
   $("#side").textContent = side === "front" ? "Front" : "Back";
-  if (!lay) return;
+  if (lay) paintPlate(canvas, lay, side);
+}
 
+// one face of a laid-out plate onto a canvas (the preview, and the proof picture)
+function paintPlate(cv, lay, side, cw = 720) {
+  const ctx = cv.getContext("2d");
   const pl = lay.plate, L = pl.L, W = pl.W, col = k => P.PALETTE[lay.colours[k]] || "#888";
-  const cw = 720, ch = Math.round(cw * (W + 10) / (L + 10));
-  if (canvas.height !== ch) canvas.height = ch;
+  const ch = Math.round(cw * (W + 10) / (L + 10));
+  if (cv.width !== cw) cv.width = cw;
+  if (cv.height !== ch) cv.height = ch;
   const sc = Math.min((cw - 20) / L, (ch - 20) / W), cx = cw / 2, cy = ch / 2;
   const X = x => cx + x * sc, Y = y => cy - y * sc;
   const poly = pts => { const p = new Path2D(); pts.forEach(([x, y], i) => (i ? p.lineTo(X(x), Y(y)) : p.moveTo(X(x), Y(y)))); p.closePath(); return p; };
@@ -549,6 +652,7 @@ function draw() {
       ctx.restore();
     }
   }
+  return lay.placed.some(p => p.face === side);
 }
 
 function showSide(s) {

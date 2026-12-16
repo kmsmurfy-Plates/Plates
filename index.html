@@ -68,6 +68,12 @@
           <input name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="Quantity">
           <button type="button" data-q="1" aria-label="One more">+</button>
         </div>
+        <div class="pair">
+          <label>Customer<input name="customer" autocomplete="off" placeholder="Optional"></label>
+          <label>Mobile<input name="mobile" type="tel" inputmode="tel" autocomplete="off" placeholder="For the proof text"></label>
+        </div>
+        <label>Price (each)<input name="price" inputmode="decimal" autocomplete="off" placeholder="Optional, e.g. 15"></label>
+        <small>For the proof only: none of these go to the PC.</small>
         <details id="printing">
           <summary>Printing options</summary>
           <h3>Material</h3><div class="seg" data-plate="material"></div>

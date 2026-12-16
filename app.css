@@ -96,6 +96,9 @@ body.typing #bar { display: none; }
 #orders .state { font-size: 12px; align-self: start; padding: 2px 8px; border-radius: 8px; }
 #orders .state.new { background: var(--accent); color: #111; }
 #orders .state.sent { background: #2f4a3a; color: var(--ok); }
+#orders .state.wait { background: #4a3f22; color: var(--accent); }
+#orders .state.ok { background: var(--ok); color: #111; }
+#orders .row-actions button.on { border-color: var(--ok); color: var(--ok); }
 #orders .row-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 #orders .row-actions button { padding: 7px 12px; font-size: 14px; }
 .help { color: var(--muted); font-size: 14px; margin-top: 10px; }

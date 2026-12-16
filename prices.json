@@ -1,0 +1,12 @@
+{
+  "about": "Price per plate in NZ dollars, by size. Bulk: 'off' (0.20 = 20%) comes off when one customer has at least 'min' plates on unsent orders. An order with a price typed in keeps that price.",
+  "each": {
+    "Keyring": 10,
+    "Luggage tag": 15,
+    "Desk plaque": 20
+  },
+  "bulk": {
+    "min": 10,
+    "off": 0.20
+  }
+}

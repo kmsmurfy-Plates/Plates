@@ -227,19 +227,59 @@ $("#colours").addEventListener("click", e => {
   draw();
 });
 
+// ---------------------------------------------------------------- prices (prices.json): list price by size, a bulk
+// discount when one customer has enough plates waiting, and a price typed on the order wins over both
+let prices = null;
+const money = n => "$" + (Math.round(n * 100) % 100 ? n.toFixed(2) : String(Math.round(n)));
+function customerPlates(o, list) {  // plates on unsent orders for this customer, counting o once
+  const who = (o.customer || "").trim().toLowerCase();
+  let n = o.quantity || 1;
+  if (!who) return n;
+  for (const x of list) {
+    if (!x.sent && x.id !== o.id && (x.customer || "").trim().toLowerCase() === who) n += x.quantity || 1;
+  }
+  return n;
+}
+function priceOf(o, list = loadOrders()) {
+  const qty = o.quantity || 1;
+  if (o.price) {
+    const each = Number(o.price);
+    return isFinite(each) && each >= 0 ? { each, total: each * qty, custom: true, note: "your price" } : null;
+  }
+  const base = prices && prices.each[P.plateOf(o).size];
+  if (base == null) return null;
+  const b = prices.bulk, n = customerPlates(o, list), bulk = !!b && n >= b.min;
+  const each = Math.round(base * (bulk ? 1 - b.off : 1) * 100) / 100;
+  return { each, total: each * qty, custom: false, bulk, plates: n,
+           note: bulk ? `${Math.round(b.off * 100)}% off, ${n} plates${o.customer ? ` for ${o.customer}` : ""}` : "list price" };
+}
+
 // ---------------------------------------------------------------- step 4: finish
-form.elements.customer.addEventListener("input", e => { state.customer = e.target.value; });
-form.elements.price.addEventListener("input", e => { state.price = e.target.value; });
+form.elements.customer.addEventListener("input", e => { state.customer = e.target.value; renderSummary(); });
+form.elements.price.addEventListener("input", e => { state.price = e.target.value; renderSummary(); });
 form.elements.mobile.addEventListener("input", e => { state.mobile = e.target.value; });
 form.elements.quantity.addEventListener("input", () => {
   state.quantity = Math.max(1, Math.min(50, parseInt(form.elements.quantity.value, 10) || 1));
+  renderSummary();
 });
 document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => {
   state.quantity = Math.max(1, Math.min(50, state.quantity + Number(b.dataset.q)));
   form.elements.quantity.value = state.quantity;
+  renderSummary();
 }));
 
+function renderPrice() {  // the Price box: empty = the list price, shown greyed in the box
+  const o = { ...order(), id: editingId };
+  const auto = priceOf({ ...o, price: "" });
+  form.elements.price.placeholder = auto ? `${money(auto.each)} (auto)` : "Optional, e.g. 15";
+  const pr = priceOf(o), q = o.quantity || 1;
+  $("#price-note").textContent = !pr ? "" :
+    `${money(pr.each)} each${q > 1 ? `, ${money(pr.total)} for ${q}` : ""} (${pr.note})`
+    + (pr.custom ? ". Clear the box for the list price." : prices && !pr.bulk ? `. ${Math.round(prices.bulk.off * 100)}% off at ${prices.bulk.min}+ plates for one customer.` : "");
+}
+
 function renderSummary() {
+  renderPrice();
   const o = order(), d = design(), p = P.plateOf(o);
   const bad = [...P.validate(o, designs), ...(lastLayout ? lastLayout.problems : [])];
   const notes = lastLayout ? lastLayout.notes : [];
@@ -314,6 +354,7 @@ function saveOrder() {
   useDesign(o.design, false);
   if (keepBack) { state.fields.back = keepBack; renderFields(); draw(); }
   goStep(1);
+  if (at >= 0) show("orders");  // a changed order: back to the list, where Text proof is
 }
 
 // ---------------------------------------------------------------- orders list
@@ -328,8 +369,11 @@ function renderOrders() {
   const when = t => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   $("#orders").innerHTML = list.map(o => {
     const d = designs.byId[o.design], p = P.plateOf(o);
+    const pr = !o.sent || o.price ? priceOf(o, list) : null;  // a sent order's bulk count is no longer known
+    const priced = pr ? `${money(pr.each)} each${pr.custom ? " (your price)" : pr.bulk ? " (bulk)" : ""}` : "";
     const what = [d ? d.label : o.design, p.size, p.shape, p.material, o.quantity > 1 ? `×${o.quantity}` : "",
-                  o.customer ? `for ${o.customer}` : "", o.price ? `$${o.price}` : ""].filter(Boolean).join(" · ");
+                  o.customer ? `for ${o.customer}` : "", o.mobile ? `📱 ${o.mobile}` : "", priced]
+      .filter(Boolean).join(" · ");
     const [cls, label] = o.sent ? ["sent", "Sent"] : o.approvedAt ? ["ok", "Approved"] : o.proofAt ? ["wait", "Proof sent"] : ["new", "New"];
     const proof = o.approvedAt ? `Approved ${when(o.approvedAt)}` : o.proofAt ? `Proof sent ${when(o.proofAt)}, waiting for a yes` : "";
     return `<li data-id="${o.id}">
@@ -337,7 +381,7 @@ function renderOrders() {
       <div class="state ${cls}">${label}</div>
       <div class="what">${esc(what)}${proof ? `<br>${esc(proof)}` : ""}</div>
       <div class="row-actions">
-        ${o.sent ? "" : `<button data-act="proof">Text proof</button><button data-act="approve"${o.approvedAt ? ' class="on"' : ""}>${o.approvedAt ? "Approved ✓" : "Approved"}</button>`}
+        ${o.sent ? "" : `${o.mobile ? '<button data-act="proof">Text proof</button>' : '<button data-act="mobile">Add mobile</button>'}<button data-act="approve"${o.approvedAt ? ' class="on"' : ""}>${o.approvedAt ? "Approved ✓" : "Approved"}</button>`}
         <button data-act="edit">Edit</button><button data-act="copy">Copy</button>${o.sent ? '<button data-act="resend">Send again</button>' : ""}<button data-act="delete">Delete</button>
       </div></li>`;
   }).join("");
@@ -372,7 +416,7 @@ $("#orders").addEventListener("click", e => {
   useDesign(o.design, true);  // fills in anything the design has gained since
   state.plate = { ...state.plate, ...o.plate };
   state.colours = { ...state.colours, ...o.colours };
-  if (b.dataset.act === "edit") editingId = id;
+  if (b.dataset.act === "edit" || b.dataset.act === "mobile") editingId = id;
   else {  // a copy for someone else: same everything, the names cleared
     editingId = null;
     for (const f of design().fields) if (f.required || f.key === "first") state.fields[f.key] = "";
@@ -383,7 +427,10 @@ $("#orders").addEventListener("click", e => {
   form.elements.price.value = state.price;
   renderAll();
   show("new");
-  goStep(1);
+  if (b.dataset.act === "mobile") {  // straight to the Mobile box; Save brings it back with Text proof
+    goStep(3);
+    form.elements.mobile.focus();
+  } else goStep(1);
 });
 
 // ---------------------------------------------------------------- sending (one CSV, as the PC imports it)
@@ -455,13 +502,20 @@ function proofText(o) {
   const d = designs.byId[o.design], p = P.plateOf(o);
   const bits = [d.label.toLowerCase() === p.size.toLowerCase() ? d.label : `${d.label}, ${p.size.toLowerCase()}`];
   if (o.quantity > 1) bits.push(`${o.quantity} plates`);
-  const total = Number(o.price) * o.quantity;
-  if (o.price) bits.push(o.quantity > 1 ? `$${o.price} each` + (isFinite(total) ? ` ($${total.toFixed(2).replace(/\.00$/, "")} total)` : "") : `$${o.price}`);
+  const pr = priceOf(o);
+  if (pr) bits.push(proofPrice(o, pr));
   return `${o.customer ? `Hi ${o.customer.split(" ")[0]}, h` : "H"}ere is the proof (picture attached) of your plate "${P.title(o, designs)}": `
        + `${bits.join(", ")}. Please check the spelling and colours. Reply YES to approve it, or tell me what to change.`;
 }
 
-async function proofImage(o) {
+function proofPrice(o, pr) {  // "$8 each, $96 for 12 (20% off for 10+ plates)"
+  const q = o.quantity || 1;
+  return `${money(pr.each)}${q > 1 ? ` each, ${money(pr.total)} for ${q}` : ""}`
+       + (pr.bulk ? ` (${Math.round(prices.bulk.off * 100)}% off for ${prices.bulk.min}+ plates)` : "");
+}
+
+const proofImage = o => new Promise(r => proofCanvas(o).toBlob(r, "image/png"));
+function proofCanvas(o) {
   const lay = new P.Layout(o, designs, fonts);
   const p = P.plateOf(o), d = designs.byId[o.design];
   const front = document.createElement("canvas"), back = document.createElement("canvas");
@@ -469,9 +523,10 @@ async function proofImage(o) {
   const hasBack = paintPlate(back, lay, "back", 1000);
   const W = 1080, pad = 40, lineH = 44;
   const size = `${P.SIZES[p.size].L} × ${P.SIZES[p.size].W} mm`;
+  const pr = priceOf(o);
   const details = [`${d.label === p.size ? d.label : `${d.label} · ${p.size}`} ${size} · ${p.shape}`,
-                   `${lay.colours.plate} plate · ${p.material}${o.quantity > 1 ? ` · ${o.quantity} plates` : ""}`
-                   + (o.price ? ` · $${o.price}${o.quantity > 1 ? " each" : ""}` : "")];
+                   `${lay.colours.plate} plate · ${p.material}${o.quantity > 1 ? ` · ${o.quantity} plates` : ""}`];
+  if (pr) details.push(`Price: ${proofPrice(o, pr)}`);
   const H = pad + 70 + 40 + front.height + (hasBack ? 50 + back.height : 0) + 30 + details.length * lineH + 30 + 90 + pad;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
@@ -495,29 +550,35 @@ async function proofImage(o) {
   g.fillText("Colours on screen are a guide. Please check the spelling.", pad, y);
   g.fillStyle = "#f4ee2a"; g.font = "bold 32px system-ui, sans-serif";
   g.fillText("Reply YES to approve, or tell me what to change.", pad, y + 50);
-  return new Promise(r => c.toBlob(r, "image/png"));
+  return c;
 }
 
 // A text to the customer's mobile: the picture is saved to the phone (newest in the gallery), then Messages opens
 // addressed to them with the words written; attach the picture with + and send. A web app cannot do both in one
 // go: a text link carries a number and words but no picture, and Share carries a picture but no number.
-async function sendProof(o) {
+// All of it runs straight from the tap, with no waiting: Android only lets a page open another app (Messages)
+// while it is still handling the tap, and the first version (picture made, then a 0.9 s pause) was blocked.
+function sendProof(o) {
   const number = (o.mobile || "").replace(/[^\d+]/g, "");
   if (number.replace(/\D/g, "").length < 7) {
     toast("Add the customer's mobile first (Edit › Finish)");
     return;
   }
-  let blob;
-  try { blob = await proofImage(o); } catch (err) { console.error(err); return toast("Could not draw the proof"); }
-  const name = `proof_${P.title(o, designs).replace(/[^A-Za-z0-9]+/g, "_")}.png`;
+  let png;
+  try { png = proofCanvas(o).toDataURL("image/png"); } catch (err) { console.error(err); return toast("Could not draw the proof"); }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  a.href = png;
+  a.download = `proof_${P.title(o, designs).replace(/[^A-Za-z0-9]+/g, "_")}.png`;
+  a.click();
+  openLink(`sms:${number}?body=${encodeURIComponent(proofText(o))}`);
   saveOrders(loadOrders().map(x => (x.id === o.id ? { ...x, proofAt: new Date().toISOString() } : x)));
   toast("Picture saved. In Messages tap + and pick it, then Send");
-  setTimeout(() => openLink(`sms:${number}?body=${encodeURIComponent(proofText(o))}`), 900);
 }
-function openLink(url) { location.href = url; }
+function openLink(url) {  // a link click, as a tap on a real sms: link would be
+  const a = document.createElement("a");
+  a.href = url;
+  a.click();
+}
 
 // ---------------------------------------------------------------- preview
 const canvas = $("#preview");
@@ -684,8 +745,10 @@ function toast(msg) {
 }
 
 async function boot() {
-  const [d, m] = await Promise.all([fetch("designs.json").then(r => r.json()), fetch("metrics.json").then(r => r.json())]);
+  const [d, m, pr] = await Promise.all([fetch("designs.json").then(r => r.json()), fetch("metrics.json").then(r => r.json()),
+                                        fetch("prices.json").then(r => r.json()).catch(() => null)]);
   designs = d;
+  prices = pr;
   fonts = P.prepare(designs, m);
   const first = loadOrders()[0];
   useDesign(first ? first.design : designs.designs[0].id, false);

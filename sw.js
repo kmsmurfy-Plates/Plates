@@ -1,7 +1,7 @@
 // Offline support: the app's files are cached, so the form opens without signal.
 // Bump VERSION whenever a file changes, so phones fetch the new version.
-const VERSION = "plates-v9";
-const FILES = ["./", "index.html", "app.css", "app.js", "layout.js", "designs.json", "metrics.json",
+const VERSION = "plates-v11";
+const FILES = ["./", "index.html", "app.css", "app.js", "layout.js", "designs.json", "metrics.json", "prices.json",
                "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

@@ -5,7 +5,7 @@
 (function () {
   const SIZES = {
     "Keyring":     { L: 70,  W: 30, fixing: "hole",  material: "PLA" },
-    "Luggage tag": { L: 105, W: 45, fixing: "slot",  material: "PETG" },
+    "Luggage tag": { L: 105, W: 45, fixing: "slot",  material: "PLA" },
     "Desk plaque": { L: 130, W: 45, fixing: "stand", material: "PLA" },
   };
   const SHAPES = ["Rounded rectangle", "Rectangle", "Oval", "Trapezoid"];
